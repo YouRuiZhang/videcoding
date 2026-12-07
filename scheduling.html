@@ -132,6 +132,24 @@
 
             <!-- 右側登入者資訊與功能按鈕群 -->
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <!-- Google Sheets 雲端連線狀態與設定按鈕 -->
+                <button type="button" onclick="openSheetsConfigModal()" id="btn-sheets-status"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200 rounded-xl transition cursor-pointer"
+                    title="設定 Google Sheets 資料庫連線">
+                    <span id="sheets-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <i data-lucide="sheet" class="w-4 h-4 text-emerald-600"></i>
+                    <span id="sheets-status-label" class="hidden md:inline">本地儲存（點此連接 Sheets）</span>
+                    <span class="md:hidden">Sheets</span>
+                </button>
+
+                <!-- 立即同步按鈕（已設定 URL 時顯示） -->
+                <button type="button" onclick="syncFromGoogleSheets(true)" id="btn-sheets-sync"
+                    class="hidden inline-flex items-center gap-1.5 px-2.5 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition cursor-pointer"
+                    title="從 Google Sheets 重新讀取最新資料">
+                    <i id="sync-icon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+                    <span class="hidden lg:inline">同步</span>
+                </button>
+
                 <!-- 目前登入者徽章 -->
                 <div id="current-user-badge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl">
                     <div class="w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs font-bold" id="header-user-avatar">
@@ -273,15 +291,28 @@
                     <div>
                         <span class="block text-xs text-slate-500 mb-1.5">快速套用常見班別：</span>
                         <div class="grid grid-cols-3 gap-2">
-                            <button type="button" onclick="applyPresetHours(9, 17)" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
+                            <button type="button" onclick="applyPresetHours(9, 17, '早班')" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
                                 早班 09-17
                             </button>
-                            <button type="button" onclick="applyPresetHours(13, 21)" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
+                            <button type="button" onclick="applyPresetHours(13, 21, '晚班')" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
                                 晚班 13-21
                             </button>
-                            <button type="button" onclick="applyPresetHours(9, 18)" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
+                            <button type="button" onclick="applyPresetHours(9, 18, '全日班')" class="py-1.5 px-2 text-xs font-medium bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 rounded-lg border border-slate-200 transition cursor-pointer">
                                 全日 09-18
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- F1: 班別/備註(選填) -->
+                    <div>
+                        <label for="shift-note" class="block text-sm font-medium text-slate-700 mb-1">
+                            班別/備註(選填)
+                        </label>
+                        <div class="relative">
+                            <input type="text" id="shift-note" placeholder="例如：早班、晚班、支援櫃台..."
+                                class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"
+                                autocomplete="off">
+                            <i data-lucide="tag" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
                         </div>
                     </div>
 
@@ -428,10 +459,13 @@
                     <table class="w-full text-left border-collapse">
                         <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 z-10">
                             <tr>
-                                <th class="py-3 px-4">日期 (星期)</th>
+                                <th class="py-3 px-3">ID</th>
                                 <th class="py-3 px-3">人員姓名</th>
-                                <th class="py-3 px-3">時間起迄</th>
-                                <th class="py-3 px-3 text-right">時數</th>
+                                <th class="py-3 px-3">排班日期</th>
+                                <th class="py-3 px-3">開始時間(時)</th>
+                                <th class="py-3 px-3">結束時間(時)</th>
+                                <th class="py-3 px-3">班別/備註(選填)</th>
+                                <th class="py-3 px-3 text-right">工時</th>
                                 <th class="py-3 px-3 text-center">操作</th>
                             </tr>
                         </thead>
@@ -506,20 +540,28 @@
                     </div>
                     <div>
                         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">排班時段詳細資訊</span>
-                        <h3 id="detail-staff-name" class="text-xl sm:text-2xl font-bold text-slate-800 mt-0.5">王小明</h3>
+                        <h3 id="detail-staff-name" class="text-xl font-bold text-slate-800">王小明</h3>
                     </div>
                 </div>
-                <button onclick="closeShiftDetailModal()" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer" title="關閉視窗">
+                <button type="button" onclick="closeShiftDetailModal()" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer" title="關閉">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- 放大資訊卡片網格 -->
-            <div class="space-y-3 bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
+            <!-- 放大資訊卡片網格（完全對應 Google Sheets 7 欄位 A1:G1） -->
+            <div class="space-y-2.5 bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200/80 mb-6">
+                <div class="flex items-center justify-between py-1.5 border-b border-slate-200/70">
+                    <span class="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+                        <i data-lucide="hash" class="w-4 h-4 text-slate-400"></i>
+                        紀錄 ID (A欄)
+                    </span>
+                    <span id="detail-id" class="text-xs sm:text-sm font-mono font-bold text-slate-700 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200">S-20261207-001</span>
+                </div>
+
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-200/70">
                     <span class="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
                         <i data-lucide="calendar" class="w-4 h-4 text-indigo-500"></i>
-                        排班日期
+                        排班日期 (C欄)
                     </span>
                     <span id="detail-date" class="text-sm sm:text-base font-bold text-slate-800">2026-12-07 (週一)</span>
                 </div>
@@ -527,25 +569,25 @@
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-200/70">
                     <span class="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
                         <i data-lucide="clock" class="w-4 h-4 text-indigo-500"></i>
-                        工作時段
+                        開始 ~ 結束時間(時) (D~E欄)
                     </span>
                     <span id="detail-time-range" class="text-base sm:text-lg font-mono font-bold text-indigo-700">09:00 ~ 17:00</span>
                 </div>
 
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-200/70">
                     <span class="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
-                        <i data-lucide="hourglass" class="w-4 h-4 text-emerald-600"></i>
-                        該班總工時
+                        <i data-lucide="tag" class="w-4 h-4 text-amber-500"></i>
+                        班別/備註(選填) (F欄)
                     </span>
-                    <span id="detail-hours" class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-xl text-sm sm:text-base font-bold">8 小時</span>
+                    <span id="detail-note" class="text-xs sm:text-sm font-semibold text-slate-700">早班</span>
                 </div>
 
                 <div class="flex items-center justify-between pt-1">
-                    <span class="text-xs text-slate-500 flex items-center gap-2">
-                        <i data-lucide="user-cog" class="w-4 h-4 text-slate-400"></i>
-                        排班建立者
+                    <span class="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+                        <i data-lucide="hourglass" class="w-4 h-4 text-emerald-600"></i>
+                        工時 (G欄)
                     </span>
-                    <span id="detail-created-by" class="text-xs font-medium text-slate-600">系統管理員</span>
+                    <span id="detail-hours" class="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-xl text-sm sm:text-base font-bold">8 小時</span>
                 </div>
             </div>
 
@@ -677,15 +719,227 @@
         </div>
     </div>
 
+    <!-- ========================================== -->
+    <!-- 9. Google Sheets 資料庫連線與 Apps Script 設定精靈 Modal -->
+    <!-- ========================================== -->
+    <div id="sheets-config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-4 overflow-y-auto" onclick="closeSheetsConfigModal(event)">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-200 my-auto" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-emerald-100 text-emerald-700 rounded-2xl">
+                        <i data-lucide="sheet" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-bold text-slate-800">Google Sheets 資料庫連線設定</h3>
+                        <p class="text-xs text-slate-500">完全對應「排班紀錄」7 欄位（ID、人員姓名、排班日期、開始時間(時)、結束時間(時)、班別/備註(選填)、工時）</p>
+                    </div>
+                </div>
+                <button onclick="closeSheetsConfigModal()" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- Web App URL 輸入區 -->
+                <div>
+                    <label for="gas-webapp-url" class="block text-xs font-bold text-slate-700 mb-1.5">
+                        Google Apps Script Web App 網址（URL）
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="gas-webapp-url" placeholder="https://script.google.com/macros/s/xxxxxx/exec"
+                            class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                        <button type="button" onclick="saveAndTestSheetsUrl()" id="btn-test-sheets"
+                            class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer shrink-0 flex items-center justify-center gap-1.5">
+                            <i data-lucide="plug-zap" class="w-4 h-4"></i>
+                            儲存並測試連線
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between mt-2">
+                        <span id="sheets-modal-status-text" class="text-xs text-slate-500">目前狀態：尚未填入網址（使用瀏覽器本地資料庫）</span>
+                        <button type="button" onclick="disconnectSheetsUrl()" class="text-xs text-rose-600 hover:underline cursor-pointer">
+                            清除網址並切回本地模式
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 步驟快速部署教學 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-2.5 text-xs text-slate-700">
+                    <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="book-open" class="w-4 h-4 text-indigo-600"></i>
+                        Google Apps Script 部署步驟（支援即時雙向讀寫）：
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-slate-600 leading-relaxed">
+                        <li>在您的 Google 試算表上方選單點擊 <strong>「擴充功能」 &rarr; 「Apps Script」</strong>。</li>
+                        <li>清空編輯器內的預設程式碼，點擊下方 <strong>「一鍵複製 Apps Script 程式碼」</strong> 並貼上儲存。</li>
+                        <li>點擊右上角 <strong>「部署」 &rarr; 「新增部署作業」</strong>，類型選擇 <strong>「網頁應用程式」</strong>，執行身分選「我」，誰可以存取選 <strong>「所有人」</strong> 後點擊部署。</li>
+                        <li>複製產生的 <strong>網頁應用程式網址（以 <code>/exec</code> 結尾）</strong> 貼到上方欄位並點擊「儲存並測試連線」即可！（每次修改 Apps Script 程式碼後，需選「管理部署作業」&rarr;「建立新版本」才會生效）</li>
+                    </ol>
+                </div>
+
+                <!-- Apps Script 程式碼區塊 -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-700">Google Apps Script 後端程式碼（Code.gs）</span>
+                        <button type="button" onclick="copyGasScriptCode()"
+                            class="inline-flex items-center gap-1.5 px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            一鍵複製 Apps Script 程式碼
+                        </button>
+                    </div>
+                    <textarea id="gas-script-code" readonly rows="8"
+                        class="w-full p-3 bg-slate-900 text-emerald-300 font-mono text-[11px] rounded-xl border border-slate-700 focus:outline-none custom-scrollbar"></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         // ==========================================
         // 1. 狀態管理與常數設定
         // ==========================================
-        const SHIFTS_STORAGE_KEY = 'smart_shift_scheduler_shifts_v2'; // 空白初始排班資料庫
-        const USERS_STORAGE_KEY = 'smart_shift_scheduler_users_v2';   // 使用者帳密資料庫
-        const SESSION_STORAGE_KEY = 'smart_shift_scheduler_session_v2'; // 目前登入工作階段
+        const SHIFTS_STORAGE_KEY = 'smart_shift_scheduler_shifts_v3'; // 對應 7 欄位結構
+        const USERS_STORAGE_KEY = 'smart_shift_scheduler_users_v3';   // 使用者帳密資料庫
+        const SESSION_STORAGE_KEY = 'smart_shift_scheduler_session_v3'; // 目前登入工作階段
+        const GAS_URL_STORAGE_KEY = 'smart_shift_scheduler_gas_url_v5'; // Google Apps Script Web App URL
+        const DEFAULT_GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbzR_asLxP5lSQh9xLUEZFCM5F8U-dnYUOeUxI3UJ5irHdY8K6CUqMksBOIoGydXDeQbuA/exec';
 
         const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+
+        // 供使用者複製到 Google Sheets -> 擴充功能 -> Apps Script 的完整後端程式碼
+        const GOOGLE_APPS_SCRIPT_TEMPLATE = `// Google Apps Script - 智慧排班管理系統後端 (支援 JSON 與 JSONP 跨域穿透)
+const SHIFT_SHEET_NAME = '排班紀錄';
+const USER_SHEET_NAME = '使用者帳號';
+
+function getOrCreateSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let shiftSheet = ss.getSheetByName(SHIFT_SHEET_NAME);
+  if (!shiftSheet) {
+    shiftSheet = ss.insertSheet(SHIFT_SHEET_NAME);
+    shiftSheet.appendRow(['ID', '人員姓名', '排班日期', '開始時間(時)', '結束時間(時)', '班別/備註(選填)', '工時']);
+  } else if (shiftSheet.getLastRow() === 0) {
+    shiftSheet.appendRow(['ID', '人員姓名', '排班日期', '開始時間(時)', '結束時間(時)', '班別/備註(選填)', '工時']);
+  }
+
+  let userSheet = ss.getSheetByName(USER_SHEET_NAME);
+  if (!userSheet) {
+    userSheet = ss.insertSheet(USER_SHEET_NAME);
+    userSheet.appendRow(['使用者ID', '人員姓名', '登入密碼', '權限角色', '最後更新時間']);
+  } else if (userSheet.getLastRow() === 0) {
+    userSheet.appendRow(['使用者ID', '人員姓名', '登入密碼', '權限角色', '最後更新時間']);
+  }
+
+  const userValues = userSheet.getDataRange().getDisplayValues();
+  let hasValidUser = false;
+  for (let i = 1; i < userValues.length; i++) {
+    if (String(userValues[i][0] || '').trim() !== '') {
+      hasValidUser = true;
+      break;
+    }
+  }
+  if (!hasValidUser) {
+    userSheet.appendRow(['admin', '系統管理員', 'admin123', 'admin', '2026-12-01 09:00']);
+    userSheet.appendRow(['user01', '王小明', '1111', 'staff', '2026-12-01 09:00']);
+    userSheet.appendRow(['user02', '陳雅婷', '2222', 'staff', '2026-12-01 09:00']);
+  }
+  return { shiftSheet, userSheet };
+}
+
+function buildAllDataObject(extraInfo) {
+  const { shiftSheet, userSheet } = getOrCreateSheets();
+  const shiftRows = shiftSheet.getDataRange().getDisplayValues();
+  const shifts = [];
+  for (let i = 1; i < shiftRows.length; i++) {
+    const r = shiftRows[i];
+    if (!String(r[0] || '').trim() && !String(r[1] || '').trim()) continue;
+    shifts.push({
+      id: String(r[0] || '').trim(),
+      name: String(r[1] || '').trim(),
+      date: String(r[2] || '').trim().replace(/\\//g, '-'),
+      startTime: String(r[3] || '').trim(),
+      endTime: String(r[4] || '').trim(),
+      note: String(r[5] || '').trim(),
+      hours: Number(r[6] || 0)
+    });
+  }
+
+  const userRows = userSheet.getDataRange().getDisplayValues();
+  const users = [];
+  for (let i = 1; i < userRows.length; i++) {
+    const r = userRows[i];
+    if (!String(r[0] || '').trim()) continue;
+    users.push({
+      id: String(r[0]).trim(),
+      name: String(r[1] || '').trim(),
+      password: String(r[2] || '').trim(),
+      role: String(r[3] || 'staff').trim(),
+      updatedAt: String(r[4] || '').trim()
+    });
+  }
+
+  return Object.assign({ status: 'ok', shifts: shifts, users: users }, extraInfo || {});
+}
+
+function formatOutput(obj, callbackName) {
+  const jsonStr = JSON.stringify(obj);
+  if (callbackName) {
+    return ContentService.createTextOutput(callbackName + '(' + jsonStr + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(jsonStr)
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  const params = (e && e.parameter) ? e.parameter : {};
+  const callback = params.callback || '';
+  if (params.payload) {
+    const lock = LockService.getScriptLock();
+    lock.tryLock(10000);
+    try {
+      return formatOutput(executeAction(JSON.parse(params.payload)), callback);
+    } catch (err) {
+      return formatOutput({ status: 'error', message: String(err) }, callback);
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  return formatOutput(buildAllDataObject(), callback);
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.tryLock(10000);
+  try {
+    return formatOutput(executeAction(JSON.parse(e.postData.contents)), '');
+  } catch (err) {
+    return formatOutput({ status: 'error', message: String(err) }, '');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function executeAction(payload) {
+  const { shiftSheet, userSheet } = getOrCreateSheets();
+  const action = payload.action;
+  if (action === 'addShift') {
+    const s = payload.shift;
+    shiftSheet.appendRow([s.id, s.name, s.date, s.startTime, s.endTime, s.note || '', s.hours]);
+  } else if (action === 'deleteShift') {
+    const rows = shiftSheet.getDataRange().getDisplayValues();
+    for (let i = rows.length - 1; i >= 1; i--) {
+      if (String(rows[i][0]).trim() === String(payload.id).trim()) {
+        shiftSheet.deleteRow(i + 1);
+      }
+    }
+  } else if (action === 'syncUsers') {
+    userSheet.clearContents();
+    userSheet.appendRow(['使用者ID', '人員姓名', '登入密碼', '權限角色', '最後更新時間']);
+    (payload.users || []).forEach(function (u) {
+      userSheet.appendRow([u.id, u.name, u.password, u.role, u.updatedAt || '']);
+    });
+  }
+  return buildAllDataObject({ action: action });
+}`;
 
         // 預設系統測試帳號（僅在首次無帳號資料時建立）
         const DEFAULT_USERS = [
@@ -728,8 +982,9 @@
 
         // 應用程式核心狀態
         let users = [];
-        let shifts = []; // 初始為完全空白陣列
+        let shifts = []; // 初始為完全空白陣列，欄位對應: { id, name, date, startHour, endHour, note, hours }
         let currentUser = null;
+        let gasWebAppUrl = '';
         let currentYear = new Date().getFullYear();
         let currentMonth = new Date().getMonth();
         let selectedDateStr = formatDateToYYYYMMDD(new Date());
@@ -738,13 +993,28 @@
         let activeDetailShiftId = null;
 
         // ==========================================
-        // 2. 初始化與資料持久化
+        // 2. 初始化與資料持久化 (支援 Google Sheets 雙向同步)
         // ==========================================
         document.addEventListener('DOMContentLoaded', () => {
             initHourSelects();
+            document.getElementById('gas-script-code').value = GOOGLE_APPS_SCRIPT_TEMPLATE;
+
+            const savedUrl = localStorage.getItem(GAS_URL_STORAGE_KEY);
+            gasWebAppUrl = (savedUrl !== null) ? savedUrl : DEFAULT_GAS_WEBAPP_URL;
+            if (savedUrl === null && DEFAULT_GAS_WEBAPP_URL) {
+                localStorage.setItem(GAS_URL_STORAGE_KEY, DEFAULT_GAS_WEBAPP_URL);
+            }
+            document.getElementById('gas-webapp-url').value = gasWebAppUrl;
+            updateSheetsStatusUI();
+
             loadUsersFromStorage();
             loadShiftsFromStorage();
             renderLoginQuickAccounts();
+
+            // 若已設定 Google Sheets URL，啟動時自動同步最新雲端資料
+            if (gasWebAppUrl) {
+                syncFromGoogleSheets(false);
+            }
 
             // 檢查是否有先前的登入狀態
             checkSavedSession();
@@ -797,6 +1067,10 @@
             } catch (e) {
                 console.error('儲存帳號資料失敗:', e);
             }
+            // 若已連接 Google Sheets，同步更新「使用者帳號」分頁
+            if (gasWebAppUrl) {
+                postToGoogleSheets({ action: 'syncUsers', users });
+            }
         }
 
         function loadShiftsFromStorage() {
@@ -820,6 +1094,238 @@
             } catch (e) {
                 console.error('儲存排班資料失敗:', e);
                 showToast('儲存資料至瀏覽器失敗', 'error');
+            }
+        }
+
+        // ==========================================
+        // 2.5 Google Sheets 雙向同步函式
+        // ==========================================
+        function openSheetsConfigModal() {
+            document.getElementById('gas-webapp-url').value = gasWebAppUrl;
+            updateSheetsStatusUI();
+            const modal = document.getElementById('sheets-config-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeSheetsConfigModal() {
+            const modal = document.getElementById('sheets-config-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyGasScriptCode() {
+            const textarea = document.getElementById('gas-script-code');
+            textarea.select();
+            document.execCommand('copy');
+            showToast('已複製 Google Apps Script 程式碼！', 'success');
+        }
+
+        function updateSheetsStatusUI() {
+            const dot = document.getElementById('sheets-status-dot');
+            const label = document.getElementById('sheets-status-label');
+            const syncBtn = document.getElementById('btn-sheets-sync');
+            const modalStatus = document.getElementById('sheets-modal-status-text');
+
+            if (gasWebAppUrl) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+                label.textContent = '已連接 Google Sheets';
+                syncBtn.classList.remove('hidden');
+                if (modalStatus) {
+                    modalStatus.textContent = '目前狀態：已設定 Google Sheets Web App 雲端同步';
+                    modalStatus.className = 'text-xs font-semibold text-emerald-700';
+                }
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                label.textContent = '本地儲存（點此連接 Sheets）';
+                syncBtn.classList.add('hidden');
+                if (modalStatus) {
+                    modalStatus.textContent = '目前狀態：尚未填入網址（使用瀏覽器本地資料庫）';
+                    modalStatus.className = 'text-xs text-slate-500';
+                }
+            }
+        }
+
+        async function saveAndTestSheetsUrl() {
+            const inputUrl = document.getElementById('gas-webapp-url').value.trim();
+            if (!inputUrl) {
+                showToast('請先貼上 Google Apps Script Web App 網址', 'error');
+                return;
+            }
+            if (!inputUrl.startsWith('https://script.google.com/')) {
+                showToast('網址格式不正確，應以 https://script.google.com/ 開頭', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('btn-test-sheets');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 連線測試中...`;
+            lucide.createIcons({ root: btn });
+
+            gasWebAppUrl = inputUrl;
+            localStorage.setItem(GAS_URL_STORAGE_KEY, gasWebAppUrl);
+            updateSheetsStatusUI();
+
+            const ok = await syncFromGoogleSheets(true);
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            lucide.createIcons({ root: btn });
+            if (ok) {
+                closeSheetsConfigModal();
+            }
+        }
+
+        function disconnectSheetsUrl() {
+            gasWebAppUrl = '';
+            localStorage.setItem(GAS_URL_STORAGE_KEY, '');
+            document.getElementById('gas-webapp-url').value = '';
+            updateSheetsStatusUI();
+            showToast('已切換回瀏覽器本地儲存模式', 'info');
+        }
+
+        function applyCloudDataToLocal(data) {
+            if (Array.isArray(data.shifts)) {
+                shifts = data.shifts.map(item => ({
+                    id: String(item.id || ''),
+                    name: String(item.name || ''),
+                    date: String(item.date || '').replace(/\//g, '-'),
+                    startHour: parseInt(String(item.startTime || '0').split(':')[0], 10) || 0,
+                    endHour: parseInt(String(item.endTime || '0').split(':')[0], 10) || 0,
+                    note: String(item.note || ''),
+                    hours: Number(item.hours || 0)
+                }));
+                saveShiftsToStorage();
+            }
+            if (Array.isArray(data.users) && data.users.length > 0) {
+                users = data.users.map(u => ({
+                    id: String(u.id || ''),
+                    name: String(u.name || ''),
+                    password: String(u.password || ''),
+                    role: String(u.role || 'staff'),
+                    updatedAt: String(u.updatedAt || '')
+                }));
+                localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+                renderLoginQuickAccounts();
+            }
+            renderAll();
+        }
+
+        // 透過 JSONP 穿透任何 iframe 沙盒與 CORS 限制向 Google Apps Script 請求資料
+        function requestGoogleSheetsJsonp(paramsObj) {
+            return new Promise((resolve, reject) => {
+                if (!gasWebAppUrl) {
+                    reject(new Error('未設定 Google Apps Script 網址'));
+                    return;
+                }
+                const cbName = '__gas_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+                const script = document.createElement('script');
+                const timer = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('連線逾時（請確認 Apps Script 已部署為網頁應用程式且權限為「所有人」）'));
+                }, 15000);
+
+                function cleanup() {
+                    clearTimeout(timer);
+                    delete window[cbName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+
+                window[cbName] = function (data) {
+                    cleanup();
+                    resolve(data);
+                };
+
+                const urlObj = new URL(gasWebAppUrl);
+                urlObj.searchParams.set('callback', cbName);
+                urlObj.searchParams.set('_t', String(Date.now()));
+                if (paramsObj) {
+                    Object.keys(paramsObj).forEach(k => {
+                        urlObj.searchParams.set(k, paramsObj[k]);
+                    });
+                }
+
+                script.src = urlObj.toString();
+                script.onerror = function () {
+                    cleanup();
+                    reject(new Error('腳本載入失敗，請確認已用新版 Code.gs 重新建立部署版本'));
+                };
+                document.body.appendChild(script);
+            });
+        }
+
+        async function syncFromGoogleSheets(showNotification = true) {
+            if (!gasWebAppUrl) return false;
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('animate-spin');
+
+            try {
+                let data;
+                try {
+                    const sep = gasWebAppUrl.includes('?') ? '&' : '?';
+                    const response = await fetch(`${gasWebAppUrl}${sep}_t=${Date.now()}`, {
+                        method: 'GET',
+                        redirect: 'follow'
+                    });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    data = await response.json();
+                } catch (fetchErr) {
+                    // 若環境為 Origin: null 沙盒擋下 fetch，自動切換為 JSONP 穿透連線
+                    data = await requestGoogleSheetsJsonp();
+                }
+
+                if (data && data.status === 'ok') {
+                    applyCloudDataToLocal(data);
+                    if (showNotification) {
+                        showToast(`Google Sheets 連線成功！已同步 ${shifts.length} 筆排班、${users.length} 筆帳號`, 'success');
+                    }
+                    return true;
+                } else {
+                    throw new Error((data && data.message) || '回傳狀態異常');
+                }
+            } catch (err) {
+                console.error('Google Sheets 同步失敗:', err);
+                if (showNotification) {
+                    showToast('連線失敗：請確認已用新版 Code.gs「管理部署作業 → 建立新版本」且權限為「所有人」', 'error');
+                }
+                return false;
+            } finally {
+                if (syncIcon) syncIcon.classList.remove('animate-spin');
+            }
+        }
+
+        async function postToGoogleSheets(payload) {
+            if (!gasWebAppUrl) return;
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('animate-spin');
+
+            try {
+                let data;
+                try {
+                    const response = await fetch(gasWebAppUrl, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    data = await response.json();
+                } catch (fetchErr) {
+                    // 若環境為 Origin: null 沙盒擋下 fetch，自動改用 JSONP 傳送 payload 寫入
+                    data = await requestGoogleSheetsJsonp({ payload: JSON.stringify(payload) });
+                }
+
+                if (data && data.status === 'ok') {
+                    applyCloudDataToLocal(data);
+                    showToast('已即時同步寫入 Google Sheets 試算表', 'success');
+                } else {
+                    throw new Error((data && data.message) || '寫入失敗');
+                }
+            } catch (err) {
+                console.error('寫入 Google Sheets 失敗:', err);
+                showToast('雲端寫入失敗：請確認 Apps Script 已部署新版本（含 JSONP 支援）', 'error');
+            } finally {
+                if (syncIcon) syncIcon.classList.remove('animate-spin');
             }
         }
 
@@ -1026,14 +1532,14 @@
             for (let h = 0; h <= 23; h++) {
                 const opt = document.createElement('option');
                 opt.value = h;
-                opt.textContent = formatHour(h);
+                opt.textContent = `起 ${formatHour(h)}`;
                 startSelect.appendChild(opt);
             }
 
             for (let h = 1; h <= 24; h++) {
                 const opt = document.createElement('option');
                 opt.value = h;
-                opt.textContent = formatHour(h);
+                opt.textContent = `訖 ${formatHour(h)}`;
                 endSelect.appendChild(opt);
             }
         }
@@ -1045,23 +1551,35 @@
             const errorBox = document.getElementById('form-error');
             const errorText = document.getElementById('form-error-text');
 
-            const duration = end - start;
-            if (duration <= 0) {
-                badge.textContent = '時間無效';
-                badge.className = 'px-2 py-0.5 text-xs font-semibold bg-rose-50 text-rose-700 rounded-lg border border-rose-200';
-                errorText.textContent = '結束時間必須晚於開始時間！';
+            const diff = end - start;
+            if (diff <= 0) {
+                badge.textContent = '工時：時間無效';
+                badge.className = 'px-2 py-0.5 text-xs font-semibold bg-rose-50 text-rose-600 rounded-lg border border-rose-200';
+                errorText.textContent = '結束時間必須晚於開始時間（至少 1 小時）！';
                 errorBox.classList.remove('hidden');
             } else {
-                badge.textContent = `工時：${duration} 小時`;
+                badge.textContent = `工時：${diff} 小時`;
                 badge.className = 'px-2 py-0.5 text-xs font-semibold bg-indigo-50 text-indigo-700 rounded-lg border border-indigo-100';
                 errorBox.classList.add('hidden');
             }
         }
 
-        function applyPresetHours(start, end) {
+        function applyPresetHours(start, end, presetNote = '') {
             document.getElementById('start-hour').value = start;
             document.getElementById('end-hour').value = end;
+            if (presetNote) {
+                document.getElementById('shift-note').value = presetNote;
+            }
             updateDurationPreview();
+        }
+
+        function generateShiftId() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const rand = Math.floor(100 + Math.random() * 900);
+            return `S-${y}${m}${d}-${rand}`;
         }
 
         function selectAdminStaffTarget(name) {
@@ -1074,12 +1592,14 @@
 
             const nameInput = document.getElementById('staff-name');
             const dateInput = document.getElementById('shift-date');
+            const noteInput = document.getElementById('shift-note');
             const start = parseInt(document.getElementById('start-hour').value, 10);
             const end = parseInt(document.getElementById('end-hour').value, 10);
 
             // 一般人員強制只能排自己的名字；管理員可使用輸入框選擇的姓名
             const name = (currentUser.role === 'admin') ? nameInput.value.trim() : currentUser.name;
             const date = dateInput.value;
+            const note = noteInput.value.trim();
 
             if (!name) {
                 showToast('請輸入排班人員姓名', 'error');
@@ -1113,19 +1633,35 @@
                 return;
             }
 
+            // 完全對應 Google Sheets 7 欄位結構
             const newShift = {
-                id: Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
+                id: generateShiftId(),
                 name: name,
                 date: date,
                 startHour: start,
                 endHour: end,
-                hours: end - start,
-                createdBy: currentUser.name,
-                createdById: currentUser.id
+                note: note,
+                hours: end - start
             };
 
             shifts.push(newShift);
             saveShiftsToStorage();
+
+            // 同步新增至 Google Sheets「排班紀錄」A:G 欄
+            if (gasWebAppUrl) {
+                postToGoogleSheets({
+                    action: 'addShift',
+                    shift: {
+                        id: newShift.id,
+                        name: newShift.name,
+                        date: newShift.date,
+                        startTime: formatHour(newShift.startHour),
+                        endTime: formatHour(newShift.endHour),
+                        note: newShift.note,
+                        hours: newShift.hours
+                    }
+                });
+            }
 
             selectedDateStr = date;
             const [y, m] = date.split('-').map(Number);
@@ -1139,7 +1675,7 @@
         function canDeleteShift(shift) {
             if (!currentUser) return false;
             if (currentUser.role === 'admin') return true;
-            return shift.name === currentUser.name || shift.createdById === currentUser.id;
+            return shift.name === currentUser.name;
         }
 
         function deleteShift(id) {
@@ -1153,6 +1689,11 @@
 
             shifts = shifts.filter(s => s.id !== id);
             saveShiftsToStorage();
+
+            if (gasWebAppUrl) {
+                postToGoogleSheets({ action: 'deleteShift', id: id });
+            }
+
             renderAll();
             showToast(`已刪除 ${target.name} (${target.date}) 的排班紀錄`, 'info');
         }
@@ -1205,11 +1746,12 @@
             avatarEl.textContent = shift.name.charAt(0);
             avatarEl.className = `w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-bold border ${color.bg} ${color.text} ${color.border}`;
 
+            document.getElementById('detail-id').textContent = shift.id;
             document.getElementById('detail-staff-name').textContent = shift.name;
             document.getElementById('detail-date').textContent = `${shift.date}${weekdayStr}`;
             document.getElementById('detail-time-range').textContent = `${formatHour(shift.startHour)} ~ ${formatHour(shift.endHour)}`;
+            document.getElementById('detail-note').textContent = shift.note ? shift.note : '（無備註）';
             document.getElementById('detail-hours').textContent = `${shift.hours} 小時`;
-            document.getElementById('detail-created-by').textContent = shift.createdBy || shift.name;
 
             // 控制刪除按鈕權限
             const deleteBtn = document.getElementById('detail-delete-btn');
@@ -1530,11 +2072,12 @@
                 // 排班標籤：點擊呼叫 openShiftDetailModal 放大檢視
                 const badgesHtml = dayShifts.map(s => {
                     const color = getStaffColor(s.name);
+                    const noteTag = s.note ? ` · ${escapeHtml(s.note)}` : '';
                     return `
                         <button type="button" onclick="openShiftDetailModal('${s.id}', event)"
                              class="shift-badge-item w-full text-left px-1.5 py-1 rounded-md text-[11px] leading-tight font-medium border ${color.bg} ${color.text} ${color.border} truncate cursor-pointer flex items-center justify-between gap-1"
-                             title="點擊放大檢視：${escapeHtml(s.name)} ${formatHour(s.startHour)}-${formatHour(s.endHour)} (${s.hours}小時)">
-                            <span class="truncate"><strong class="font-bold">${escapeHtml(s.name)}</strong> ${String(s.startHour).padStart(2, '0')}-${String(s.endHour).padStart(2, '0')} (${s.hours}h)</span>
+                             title="點擊放大檢視：[${escapeHtml(s.id)}] ${escapeHtml(s.name)} ${formatHour(s.startHour)}-${formatHour(s.endHour)} (${s.hours}小時)${noteTag}">
+                            <span class="truncate"><strong class="font-bold">${escapeHtml(s.name)}</strong> ${String(s.startHour).padStart(2, '0')}-${String(s.endHour).padStart(2, '0')} (${s.hours}h)${noteTag}</span>
                         </button>
                     `;
                 }).join('');
@@ -1582,12 +2125,13 @@
             listEl.innerHTML = dayShifts.map(s => {
                 const color = getStaffColor(s.name);
                 const allowDelete = canDeleteShift(s);
+                const noteBadge = s.note ? `<span class="ml-1 px-1.5 py-0.5 text-[10px] bg-slate-200/80 text-slate-700 rounded">${escapeHtml(s.note)}</span>` : '';
                 return `
                     <div onclick="openShiftDetailModal('${s.id}', event)" class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition cursor-pointer">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="w-2.5 h-2.5 rounded-full shrink-0 ${color.dot}"></span>
                             <div class="truncate">
-                                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(s.name)}</div>
+                                <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(s.name)}${noteBadge}</div>
                                 <div class="text-[11px] text-slate-500">${formatHour(s.startHour)} - ${formatHour(s.endHour)} · <span class="font-semibold text-indigo-600">${s.hours} 小時</span></div>
                             </div>
                         </div>
@@ -1681,7 +2225,7 @@
             if (filteredRecords.length === 0) {
                 recordsBody.innerHTML = `
                     <tr>
-                        <td colspan="5" class="py-10 text-center text-xs text-slate-400">
+                        <td colspan="8" class="py-10 text-center text-xs text-slate-400">
                             目前尚無排班時間記錄
                         </td>
                     </tr>
@@ -1696,20 +2240,29 @@
 
                     return `
                         <tr onclick="openShiftDetailModal('${s.id}', event)" class="hover:bg-slate-50 transition cursor-pointer">
-                            <td class="py-2.5 px-4 whitespace-nowrap">
-                                <span class="font-medium text-slate-700">${s.date}</span>
-                                <span class="ml-1 text-xs ${isWeekend ? 'text-rose-500 font-semibold' : 'text-slate-400'}">(週${weekday})</span>
+                            <td class="py-2.5 px-3 whitespace-nowrap font-mono text-xs text-slate-500">
+                                ${escapeHtml(s.id)}
                             </td>
                             <td class="py-2.5 px-3 whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${color.bg} ${color.text} ${color.border}">
                                     ${escapeHtml(s.name)}
                                 </span>
                             </td>
+                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                <span class="font-medium text-slate-700">${s.date}</span>
+                                <span class="ml-1 text-xs ${isWeekend ? 'text-rose-500 font-semibold' : 'text-slate-400'}">(週${weekday})</span>
+                            </td>
                             <td class="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-xs">
-                                ${formatHour(s.startHour)} ~ ${formatHour(s.endHour)}
+                                ${formatHour(s.startHour)}
+                            </td>
+                            <td class="py-2.5 px-3 whitespace-nowrap text-slate-600 font-mono text-xs">
+                                ${formatHour(s.endHour)}
+                            </td>
+                            <td class="py-2.5 px-3 whitespace-nowrap text-xs text-slate-600">
+                                ${s.note ? `<span class="px-2 py-0.5 bg-slate-100 rounded-md font-medium">${escapeHtml(s.note)}</span>` : '<span class="text-slate-300">—</span>'}
                             </td>
                             <td class="py-2.5 px-3 whitespace-nowrap text-right font-semibold text-slate-800">
-                                ${s.hours}h
+                                ${s.hours}
                             </td>
                             <td class="py-2.5 px-3 whitespace-nowrap text-center">
                                 ${allowDelete ? `
@@ -1799,26 +2352,15 @@
                 return;
             }
 
+            // 完全對應 Google Sheets「排班紀錄」A1:G1 欄位順序與名稱
             let csvContent = '\uFEFF';
-            csvContent += '日期,星期,人員姓名,開始時間,結束時間,工作時數(小時)\n';
+            csvContent += 'ID,人員姓名,排班日期,開始時間(時),結束時間(時),班別/備註(選填),工時\n';
 
             monthShifts.forEach(s => {
-                const dateObj = new Date(s.date + 'T00:00:00');
-                const weekday = '週' + WEEKDAYS_ZH[dateObj.getDay()];
-                const safeName = `"${s.name.replace(/"/g, '""')}"`;
-                csvContent += `${s.date},${weekday},${safeName},${formatHour(s.startHour)},${formatHour(s.endHour)},${s.hours}\n`;
-            });
-
-            csvContent += '\n人員姓名,排班次數,當月總時數(小時)\n';
-            const statsMap = {};
-            monthShifts.forEach(s => {
-                if (!statsMap[s.name]) statsMap[s.name] = { count: 0, hours: 0 };
-                statsMap[s.name].count++;
-                statsMap[s.name].hours += s.hours;
-            });
-            Object.entries(statsMap).forEach(([name, stat]) => {
-                const safeName = `"${name.replace(/"/g, '""')}"`;
-                csvContent += `${safeName},${stat.count},${stat.hours}\n`;
+                const safeId = `"${String(s.id).replace(/"/g, '""')}"`;
+                const safeName = `"${String(s.name).replace(/"/g, '""')}"`;
+                const safeNote = `"${String(s.note || '').replace(/"/g, '""')}"`;
+                csvContent += `${safeId},${safeName},${s.date},${formatHour(s.startHour)},${formatHour(s.endHour)},${safeNote},${s.hours}\n`;
             });
 
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
